@@ -3,7 +3,11 @@ import streamlit as st
 import pandas as pd
 import joblib
 import matplotlib.pyplot as plt
-
+from sklearn.model_selection import train_test_split
+from sklearn.compose import ColumnTransformer
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sklearn.linear_model import LinearRegression
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 # Page configuration
 st.set_page_config(
     page_title="Crop Yield Prediction",
@@ -13,11 +17,36 @@ st.set_page_config(
 
 # Load dataset and trained model
 df = pd.read_csv("04_crop_yield.csv")
-model_package = joblib.load("best_crop_yield_model.pkl")
+X = df.drop('yield_tonnes_hectare', axis=1)
+y = df['yield_tonnes_hectare']
 
-preprocessor = model_package["preprocessor"]
-model = model_package["model"]
+categorical_columns = ['region', 'crop_type']
 
+numerical_columns = [
+    'rainfall_mm',
+    'temperature_c',
+    'soil_nitrogen',
+    'soil_phosphorus',
+    'soil_potassium',
+    'irrigation_hours_week'
+]
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42
+)
+
+preprocessor = ColumnTransformer(
+    transformers=[
+        ('cat', OneHotEncoder(handle_unknown='ignore'), categorical_columns),
+        ('num', StandardScaler(), numerical_columns)
+    ]
+)
+
+X_train_processed = preprocessor.fit_transform(X_train)
+X_test_processed = preprocessor.transform(X_test)
+
+model = LinearRegression()
+model.fit(X_train_processed, y_train)
 st.title("🌾 Crop Yield Prediction System")
 
 st.write(
